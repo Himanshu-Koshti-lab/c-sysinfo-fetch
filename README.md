@@ -10,22 +10,22 @@ A small [neofetch](https://github.com/dylanaraps/neofetch)-style tool written in
       -+ssssssssssssssssssyyssss+-        Kernel    : 6.8.0-45-generic
     .ossssssssssssssssssdMMMNysssso.      Uptime    : 5 hours, 12 mins
    /ssssssssssshdmmNNmmyNMMMMhssssss/     Packages  : 1873 (dpkg), 12 (snap)
-  +sssshhhyNMMNyhhyyyyhmNMMMNhssssss+     Shell     : GNU bash, version 5.2.21(1)-release (x86_64-pc-linux-gnu)
+  +sssshhhyNMMNyhhyyyyhmNMMMNhssssss+     Shell     : bash 5.2.21
   ossyNMMMNyMMhsssssssssshmmmhssssssso    Resolution: 1920x1080
   ossyNMMMNyMMhsssssssssshmmmhssssssso    DE        : ubuntu:GNOME
-  +sssshhhyNMMNyhhyyyyhdNMMMNhssssss+     WM        : GNOME Shell
+  +sssshhhyNMMNyhhyyyyhdNMMMNhssssss+     WM        : Mutter
    /ssssssssssshdmNNNNmyNMMMMhssssss/     Terminal  : xterm-256color
     .ossssssssssssssssdMMMNysssso.        CPU       : Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz
-      -+sssssssssssssssyyyssss+-          GPU       : 00:02.0 VGA compatible controller: Intel Corporation ...
-        `:+ssssssssssssssssss+:`          Memory    : 6120MiB / 15843MiB
-            .-/+oossssoo+/-
+      -+sssssssssssssssyyyssss+-          GPU       : Intel Corporation CometLake-H GT2 [UHD Graphics]
+        `:+ssssssssssssssssss+:`          GPU       : NVIDIA Corporation TU117M [GeForce GTX 1650 Mobile]
+            .-/+oossssoo+/-               Memory    : 6120MiB / 15843MiB
 ```
 
-*(Sample values. In the terminal the logo is orange and the labels are green.)*
+*(Sample values from an Ubuntu laptop; other distros show Tux. In the terminal the logo is orange and the labels are green.)*
 
 ## Build and run
 
-Requires Linux and a C compiler (`gcc` or `clang`).
+Requires Linux and a C99 compiler (`gcc` or `clang`).
 
 ```bash
 git clone https://github.com/Himanshu-Koshti-lab/c-sysinfo-fetch.git
@@ -48,40 +48,32 @@ echo 'c-sysinfo-fetch' >> ~/.bashrc
 | OS | `PRETTY_NAME` in `/etc/os-release` | — |
 | Host | `gethostname()` | — |
 | Kernel | `uname()` release | — |
-| Uptime | `sysinfo()` | — |
-| Packages | `dpkg -l \| wc -l` and `snap list \| wc -l` | `dpkg`, `snap` |
-| Shell | `bash --version` (falls back to `$SHELL`) | `bash` |
-| Resolution | `xdpyinfo \| grep dimensions` | `xdpyinfo` (X11) |
+| Uptime | `sysinfo()`, shown as days, hours, mins | — |
+| Packages | dpkg (`/var/lib/dpkg/status`), pacman (`/var/lib/pacman/local`), apk (`/lib/apk/db/installed`), flatpak (system + user app dirs), plus `rpm -qa` and `snap list` when those are installed | — |
+| Shell | name of `$SHELL` (or your passwd entry) + version from `<shell> --version` | — |
+| Resolution | preferred mode of each connected display in `/sys/class/drm` (falls back to `xdpyinfo` on X11) | — |
 | DE | `$XDG_CURRENT_DESKTOP` | — |
-| WM | `wmctrl -m` | `wmctrl` (X11) |
+| WM | running process names in `/proc` matched against ~30 known WMs/compositors (Hyprland, Sway, KWin, Mutter, i3, …); falls back to `wmctrl -m` on X11 | — |
 | Terminal | `$TERM_PROGRAM`, else `$TERM` | — |
 | CPU | first `model name` in `/proc/cpuinfo` | — |
-| GPU | first `VGA` line of `lspci` | `lspci` (pciutils) |
-| Memory | `sysinfo()` total and free RAM, in MiB | — |
+| GPU | every `VGA`, `3D` or `Display` controller from `lspci` (one line per GPU) | `lspci` (pciutils) |
+| Memory | `MemTotal − MemAvailable` from `/proc/meminfo` (same "used" figure as `free`) | — |
 
-If a field's source isn't available, the field is left out.
+If a field's source isn't available, the field is left out. External programs are run directly (not through a shell) with stderr silenced, so a missing tool never prints errors.
 
-On Debian/Ubuntu you can install the optional tools with:
+The logo is the Ubuntu logo on Ubuntu and Ubuntu-based distros (`ID` / `ID_LIKE` in `/etc/os-release`), and Tux everywhere else.
 
-```bash
-sudo apt install x11-utils wmctrl pciutils
-```
+Colors are turned off automatically when the output is piped, or when [`NO_COLOR`](https://no-color.org) is set.
+
+**Tested on:** Arch (Hyprland, Wayland, hybrid Intel + NVIDIA laptop), Ubuntu 24.04, Debian 12, Fedora 41, Alpine 3.20.
 
 ## Known limitations
 
-- **Built for Debian/Ubuntu on X11.**
-  - The package count only covers `dpkg` and `snap`; other distros show `0 (dpkg), 0 (snap)`.
-  - Resolution and WM rely on X11 tools, so they are often missing on Wayland.
-  - Missing tools print `command not found` errors to stderr.
-  - The logo is always the same Ubuntu-style logo, whatever the distro.
-- **Package count is too high.**
-  - `dpkg -l` output includes 5 header lines.
-  - It also counts removed packages whose config files remain (`rc` state).
-- **Shell always shows the bash version,** even if your login shell is zsh or fish.
-- **Memory "used" includes the disk cache.** It's calculated as total − free, so it reads higher than `free -m`'s "used" column.
-- **GPU misses discrete GPUs on hybrid laptops.** Only `VGA` devices are matched, and NVIDIA cards often show up as `3D controller`.
-- **Uptime is shown in hours and minutes only** (no days).
-- **Long values are cut off.** Each output line is capped at 256 bytes (`gcc -Wall` reports a `-Wformat-truncation` warning).
+- **Resolution is each display's preferred mode** as reported by the kernel. If you've set a different mode, it shows the preferred one instead, and scaling isn't reflected.
+- **Terminal shows `$TERM`** (e.g. `xterm-256color`) unless your terminal sets `$TERM_PROGRAM`; it doesn't detect the terminal emulator's name.
+- **Shells without `--version`** (e.g. dash, BusyBox `sh`) are shown without a version.
+- **Package managers not covered:** Nix, Guix, Homebrew/Linuxbrew, Portage, xbps.
+- **Linux only.** It relies on `/proc`, `/sys` and `sysinfo()`.
 
 ## License
 
